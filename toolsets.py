@@ -35,6 +35,7 @@ _HERMES_CORE_TOOLS = [
     "terminal", "process",
     # File manipulation
     "read_file", "write_file", "patch", "search_files",
+    "delete_file", "move_file", "copy_file", "file_diff",
     # Vision + image generation
     "vision_analyze", "image_generate",
     # Skills
@@ -146,8 +147,8 @@ TOOLSETS = {
     },
     
     "file": {
-        "description": "File manipulation tools: read, write, patch (with fuzzy matching), and search (content + files)",
-        "tools": ["read_file", "write_file", "patch", "search_files"],
+        "description": "File manipulation tools: read, write, patch (with fuzzy matching), search (content + files), and basic operations (move, copy, delete, diff)",
+        "tools": ["read_file", "write_file", "patch", "search_files", "delete_file", "move_file", "copy_file", "file_diff"],
         "includes": []
     },
     
@@ -254,6 +255,7 @@ TOOLSETS = {
             "web_search", "web_extract",
             "terminal", "process",
             "read_file", "write_file", "patch", "search_files",
+            "delete_file", "move_file", "copy_file", "file_diff",
             "vision_analyze",
             "skills_list", "skill_view", "skill_manage",
             "browser_navigate", "browser_snapshot", "browser_click",
@@ -276,6 +278,7 @@ TOOLSETS = {
             "terminal", "process",
             # File manipulation
             "read_file", "write_file", "patch", "search_files",
+            "delete_file", "move_file", "copy_file", "file_diff",
             # Vision + image generation
             "vision_analyze", "image_generate",
             # Skills
