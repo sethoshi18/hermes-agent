@@ -244,6 +244,11 @@ class FileOperations(ABC):
         ...
 
     @abstractmethod
+    def copy_file(self, src: str, dst: str) -> WriteResult:
+        """Copy a file from src to dst. Returns WriteResult with .error set on failure."""
+        ...
+
+    @abstractmethod
     def search(self, pattern: str, path: str = ".", target: str = "content",
                file_glob: Optional[str] = None, limit: int = 50, offset: int = 0,
                output_mode: str = "content", context: int = 0) -> SearchResult:
@@ -677,6 +682,20 @@ class ShellFileOperations(FileOperations):
         )
         if result.exit_code != 0:
             return WriteResult(error=f"Failed to move {src} -> {dst}: {result.stdout}")
+        return WriteResult()
+
+    def copy_file(self, src: str, dst: str) -> WriteResult:
+        """Copy a file via cp."""
+        src = self._expand_path(src)
+        dst = self._expand_path(dst)
+        for p in (src, dst):
+            if _is_write_denied(p):
+                return WriteResult(error=f"Copy denied: {p} is a protected path")
+        result = self._exec(
+            f"cp {self._escape_shell_arg(src)} {self._escape_shell_arg(dst)}"
+        )
+        if result.exit_code != 0:
+            return WriteResult(error=f"Failed to copy {src} -> {dst}: {result.stdout}")
         return WriteResult()
 
     # =========================================================================

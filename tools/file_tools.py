@@ -866,6 +866,71 @@ def search_tool(pattern: str, target: str = "content", path: str = ".",
         return tool_error(str(e))
 
 
+def delete_file_tool(path: str, task_id: str = "default") -> str:
+    """Delete a file."""
+    try:
+        sensitive_err = _check_sensitive_path(path, task_id)
+        if sensitive_err:
+            return tool_error(sensitive_err)
+
+        file_ops = _get_file_ops(task_id)
+        result = file_ops.delete_file(path)
+        return json.dumps(result.to_dict(), ensure_ascii=False)
+    except Exception as e:
+        return tool_error(str(e))
+
+
+def move_file_tool(src: str, dst: str, task_id: str = "default") -> str:
+    """Move or rename a file."""
+    try:
+        for p in (src, dst):
+            sensitive_err = _check_sensitive_path(p, task_id)
+            if sensitive_err:
+                return tool_error(sensitive_err)
+
+        file_ops = _get_file_ops(task_id)
+        result = file_ops.move_file(src, dst)
+        return json.dumps(result.to_dict(), ensure_ascii=False)
+    except Exception as e:
+        return tool_error(str(e))
+
+
+def copy_file_tool(src: str, dst: str, task_id: str = "default") -> str:
+    """Copy a file."""
+    try:
+        for p in (src, dst):
+            sensitive_err = _check_sensitive_path(p, task_id)
+            if sensitive_err:
+                return tool_error(sensitive_err)
+
+        file_ops = _get_file_ops(task_id)
+        result = file_ops.copy_file(src, dst)
+        return json.dumps(result.to_dict(), ensure_ascii=False)
+    except Exception as e:
+        return tool_error(str(e))
+
+
+def file_diff_tool(path1: str, path2: str, task_id: str = "default") -> str:
+    """Compare two files and return a unified diff."""
+    try:
+        file_ops = _get_file_ops(task_id)
+
+        res1 = file_ops.read_file_raw(path1)
+        if res1.error:
+            return tool_error(f"Error reading {path1}: {res1.error}")
+
+        res2 = file_ops.read_file_raw(path2)
+        if res2.error:
+            return tool_error(f"Error reading {path2}: {res2.error}")
+
+        diff = file_ops._unified_diff(res1.content, res2.content, os.path.basename(path1))
+
+        if not diff:
+            return json.dumps({"success": True, "diff": "", "message": "Files are identical"}, ensure_ascii=False)
+
+        return json.dumps({"success": True, "diff": diff}, ensure_ascii=False)
+    except Exception as e:
+        return tool_error(str(e))
 
 
 # ---------------------------------------------------------------------------
@@ -942,6 +1007,57 @@ SEARCH_FILES_SCHEMA = {
     }
 }
 
+DELETE_FILE_SCHEMA = {
+    "name": "delete_file",
+    "description": "Delete a file. Use this instead of rm in terminal. Refuses to delete sensitive system files.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "path": {"type": "string", "description": "Path to the file to delete"}
+        },
+        "required": ["path"]
+    }
+}
+
+MOVE_FILE_SCHEMA = {
+    "name": "move_file",
+    "description": "Move or rename a file. Use this instead of mv in terminal. Refuses to move/rename sensitive system files.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "src": {"type": "string", "description": "Source path"},
+            "dst": {"type": "string", "description": "Destination path"}
+        },
+        "required": ["src", "dst"]
+    }
+}
+
+COPY_FILE_SCHEMA = {
+    "name": "copy_file",
+    "description": "Copy a file. Use this instead of cp in terminal. Refuses to copy sensitive system files.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "src": {"type": "string", "description": "Source path"},
+            "dst": {"type": "string", "description": "Destination path"}
+        },
+        "required": ["src", "dst"]
+    }
+}
+
+FILE_DIFF_SCHEMA = {
+    "name": "file_diff",
+    "description": "Compare two files and return a unified diff. Useful for verifying changes or comparing versions.",
+    "parameters": {
+        "type": "object",
+        "properties": {
+            "path1": {"type": "string", "description": "First file path to compare"},
+            "path2": {"type": "string", "description": "Second file path to compare"}
+        },
+        "required": ["path1", "path2"]
+    }
+}
+
 
 def _handle_read_file(args, **kw):
     tid = kw.get("task_id") or "default"
@@ -972,7 +1088,31 @@ def _handle_search_files(args, **kw):
         output_mode=args.get("output_mode", "content"), context=args.get("context", 0), task_id=tid)
 
 
+def _handle_delete_file(args, **kw):
+    tid = kw.get("task_id") or "default"
+    return delete_file_tool(path=args.get("path", ""), task_id=tid)
+
+
+def _handle_move_file(args, **kw):
+    tid = kw.get("task_id") or "default"
+    return move_file_tool(src=args.get("src", ""), dst=args.get("dst", ""), task_id=tid)
+
+
+def _handle_copy_file(args, **kw):
+    tid = kw.get("task_id") or "default"
+    return copy_file_tool(src=args.get("src", ""), dst=args.get("dst", ""), task_id=tid)
+
+
+def _handle_file_diff(args, **kw):
+    tid = kw.get("task_id") or "default"
+    return file_diff_tool(path1=args.get("path1", ""), path2=args.get("path2", ""), task_id=tid)
+
+
 registry.register(name="read_file", toolset="file", schema=READ_FILE_SCHEMA, handler=_handle_read_file, check_fn=_check_file_reqs, emoji="📖", max_result_size_chars=float('inf'))
 registry.register(name="write_file", toolset="file", schema=WRITE_FILE_SCHEMA, handler=_handle_write_file, check_fn=_check_file_reqs, emoji="✍️", max_result_size_chars=100_000)
 registry.register(name="patch", toolset="file", schema=PATCH_SCHEMA, handler=_handle_patch, check_fn=_check_file_reqs, emoji="🔧", max_result_size_chars=100_000)
 registry.register(name="search_files", toolset="file", schema=SEARCH_FILES_SCHEMA, handler=_handle_search_files, check_fn=_check_file_reqs, emoji="🔎", max_result_size_chars=100_000)
+registry.register(name="delete_file", toolset="file", schema=DELETE_FILE_SCHEMA, handler=_handle_delete_file, check_fn=_check_file_reqs, emoji="🗑️")
+registry.register(name="move_file", toolset="file", schema=MOVE_FILE_SCHEMA, handler=_handle_move_file, check_fn=_check_file_reqs, emoji="📦")
+registry.register(name="copy_file", toolset="file", schema=COPY_FILE_SCHEMA, handler=_handle_copy_file, check_fn=_check_file_reqs, emoji="📋")
+registry.register(name="file_diff", toolset="file", schema=FILE_DIFF_SCHEMA, handler=_handle_file_diff, check_fn=_check_file_reqs, emoji="↔️")
